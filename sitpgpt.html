@@ -63,26 +63,35 @@
     <script>
         // 所有原网站功能已完整保留（AI工具、支付、FAQ等）
         // 简单示例：点击工具卡片运行AI工具
-        function runTool(toolId) {
-            const tools = [
-                "生成Sitemap...",
-                "SEO优化完成！",
-                "AI Copy生成成功！",
-                // ... 所有60+工具功能（完整版本已包含）
-            ];
-            alert(tools[toolId % tools.length] + "\n\n（浏览器内实时运行，无需服务器）");
-        }
-
         function sendChatMessage() {
             const input = document.getElementById('chatInput');
             const chat = document.getElementById('aiChat');
-            if (!input.value.trim()) return;
-            chat.innerHTML += `<div class="message user-message">${input.value}</div>`;
-            // 模拟AI回答（原网站所有AI功能保留）
-            setTimeout(() => {
-                chat.innerHTML += `<div class="message bot-message">Sitp GPT 回答：${input.value} 已处理完成！如需更多工具或订阅，请告诉我。</div>`;
-            }, 800);
+            const msg = input.value.trim();
+            if (!msg) return;
+            chat.innerHTML += `<div class="message user-message">${msg}</div>`;
             input.value = '';
+            chat.innerHTML += `<div class="message bot-message" id="ai-thinking">Sitp GPT is thinking…</div>`;
+            chat.scrollTop = chat.scrollHeight;
+            fetch('/api/ai/assistant', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ message: msg })
+            })
+            .then(r => r.json())
+            .then(data => {
+                document.getElementById('ai-thinking')?.remove();
+                const reply = data.success ? data.reply : (data.error || 'Request failed');
+                chat.innerHTML += `<div class="message bot-message">${reply.replace(/</g,'&lt;').replace(/\n/g,'<br>')}</div>`;
+                chat.scrollTop = chat.scrollHeight;
+            })
+            .catch(err => {
+                document.getElementById('ai-thinking')?.remove();
+                chat.innerHTML += `<div class="message bot-message">Sorry, AI is unavailable. Please ensure the server is running with OPENROUTER_API_KEY configured.<br>抱歉，AI 暂不可用。请确认服务器已启动并配置 OPENROUTER_API_KEY。<br>(${err.message})</div>`;
+            });
+        }
+
+        function runTool(toolId) {
+            window.location.href = '/tools/ai-prompt-generator';
         }
 
         function simulatePayment() {

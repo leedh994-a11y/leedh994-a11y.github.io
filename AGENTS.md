@@ -3,19 +3,27 @@
 ## Cursor Cloud specific instructions
 
 ### What this repo is
-This repository is a single, self-contained static web page: `sitpgpt.html` (the "Sitp GPT" landing/demo page). There is no backend, no package manager, no build step, and no test/lint tooling. All behavior (tools, AI chat, PayPal subscription) is client-side and mocked in-browser via vanilla JavaScript (`runTool`, `sendChatMessage`, `simulatePayment`).
+Sitp GPT (`yoursite.asia`) — static marketing site + 60+ tool pages + Node.js API server for AI tools, PayPal billing, sitemap/converter utilities, and OpenRouter-powered chat.
 
 ### Running the app (development)
-Serve the file over HTTP from the repo root and open it in a browser:
-
+```bash
+npm install
+cp .env.example .env   # set OPENROUTER_API_KEY for full AI
+npm start
 ```
-python3 -m http.server 8000
-```
 
-Then open `http://localhost:8000/sitpgpt.html`. Opening the file via the `file://` protocol also works, but a local HTTP server best mirrors GitHub Pages hosting.
+Open `http://localhost:3456` (homepage), `http://localhost:3456/tools/ai-prompt-generator` (tool), `http://localhost:3456/pricing.html` (pricing AI advisor).
+
+Without `OPENROUTER_API_KEY`, AI endpoints return template fallbacks (not 404). All `/api/*` routes require the Node server — do not use `python3 -m http.server` alone for AI testing.
 
 ### Build / lint / test
-There is no build, lint, or automated test setup in this repo — those steps do not apply. "Testing" means loading the page and exercising the mocked interactions (click a tool, send a chat message, click the PayPal subscription button).
+No build or lint step. Test by:
+1. `curl http://localhost:3456/api/health` — expect `{ ok: true, ai: true|false }`
+2. `curl -X POST http://localhost:3456/api/ai/assistant -H 'Content-Type: application/json' -d '{"message":"hello"}'`
+3. Browser: homepage chat widget, pricing OpenRouter advisor, any `/tools/*` AI tool
 
 ### Dependencies
-None. There is nothing to install; the only runtime needed is a static HTTP server (Python 3 is sufficient). The startup update script is intentionally a no-op check.
+Node.js 18+, `npm install` (express, multer, dotenv, nodemailer).
+
+### Production restore
+`scripts/aliyun-restore-tools.sh` — deploys server to `/opt/sitegpt` on Alibaba Cloud.
