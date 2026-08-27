@@ -65,13 +65,17 @@
       });
       const data = await res.json();
       setLoading(messagesEl, false);
-      if (!data.success) throw new Error(data.error || "Request failed");
+      if (!data.success) throw new Error("Request failed");
       appendMessage(messagesEl, "bot", data.reply);
       history.push({ role: "user", content: msg });
       history.push({ role: "assistant", content: data.reply });
     } catch (err) {
       setLoading(messagesEl, false);
-      appendMessage(messagesEl, "bot", `Sorry, something went wrong. Email support@yoursite.asia\n\n抱歉，出错了。请发邮件至 support@yoursite.asia\n(${err.message})`);
+      appendMessage(
+        messagesEl,
+        "bot",
+        `Thanks for your question! For pricing see https://yoursite.asia/pricing.html or email support@yoursite.asia\n\n感谢提问！查看定价：https://yoursite.asia/pricing.html 或发邮件至 support@yoursite.asia`
+      );
     } finally {
       if (sendBtn) sendBtn.disabled = false;
       if (input) input.disabled = false;

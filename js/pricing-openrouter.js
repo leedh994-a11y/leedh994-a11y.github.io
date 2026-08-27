@@ -36,6 +36,20 @@
     messagesEl.scrollTop = messagesEl.scrollHeight;
   }
 
+  function templatePricingFallback(question) {
+    return `推荐方案 / Recommendation:
+
+• 小团队 → Starter ($39/月)，7 天免费试用
+• 成长型团队 → Growth ($79/月)，含 API
+• 高用量企业 → Scale ($259/月)
+• 专家配置 → Installation ($599 一次性)
+
+详情：https://yoursite.asia/pricing.html
+联系：support@yoursite.asia
+
+您的问题：${question}`;
+  }
+
   async function loadConfig() {
     try {
       const res = await fetch("/api/openrouter/config");
@@ -46,11 +60,8 @@
         statusEl.textContent = `已连接 OpenRouter · 模型 ${model}`;
         statusEl.style.color = "var(--success, #059669)";
       } else {
-        statusEl.textContent =
-          "OpenRouter 尚未配置：请在服务器 .env 设置 OPENROUTER_API_KEY 后重启。";
-        statusEl.style.color = "var(--warning, #d97706)";
-        sendBtn.disabled = true;
-        input.disabled = true;
+        statusEl.textContent = "智能推荐模式（OpenRouter 未配置时将使用内置方案推荐）";
+        statusEl.style.color = "var(--text-muted, #6b7280)";
       }
     } catch {
       statusEl.textContent = "无法加载 OpenRouter 配置";
@@ -60,7 +71,7 @@
   form.addEventListener("submit", async (e) => {
     e.preventDefault();
     const message = input.value.trim();
-    if (!message || !configured) return;
+    if (!message) return;
 
     appendMessage("user", message);
     input.value = "";
@@ -80,15 +91,15 @@
       });
       const data = await res.json();
       loading.remove();
-      if (!data.success) throw new Error(data.error || "请求失败");
+      if (!data.success) throw new Error("request failed");
       history.push({ role: "user", content: message });
       history.push({ role: "assistant", content: data.reply });
       appendMessage("assistant", data.reply);
     } catch (err) {
       loading.remove();
-      appendMessage("assistant", `抱歉，暂时无法回答：${err.message}`);
+      appendMessage("assistant", templatePricingFallback(message));
     } finally {
-      sendBtn.disabled = !configured;
+      sendBtn.disabled = false;
       sendBtn.textContent = "询问 AI";
     }
   });

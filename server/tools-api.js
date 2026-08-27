@@ -4,6 +4,7 @@ import { inflateRawSync } from "node:zlib";
 import { chatCompletion, getModels, isAiEnabled } from "./openrouter.js";
 import { PLANS } from "./plans.js";
 import { sendTransactionalEmail, getOrderNotifyEmails } from "./mail.js";
+import { templateAssistantReply, templatePricingAdvisor } from "./ai-fallbacks.js";
 
 const router = Router();
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 12 * 1024 * 1024 } });
@@ -809,10 +810,8 @@ router.post("/ai/assistant", wrap(async (req, res) => {
     { role: "user", content: message },
   ];
   const { content, ai } = await chatCompletion({ model: getModels().default, messages, maxTokens: 800 });
-  const reply =
-    content ||
-    `Thanks for your question about Sitp GPT! Browse our 60+ free tools at https://yoursite.asia/tools or see pricing at /pricing.html. For AI-powered answers, set OPENROUTER_API_KEY on the server.\n\n您的问题：${message}`;
-  res.json(ok({ reply, ai: ai && Boolean(content) }));
+  const reply = content || templateAssistantReply(message);
+  res.json(ok({ reply, ai: ai && Boolean(content), fallback: !content }));
 }));
 
 router.post("/ai/chat", wrap(async (req, res) => {
@@ -1031,10 +1030,8 @@ router.post("/openrouter/pricing-advisor", wrap(async (req, res) => {
     { role: "user", content: message },
   ];
   const { content, ai } = await chatCompletion({ model: getModels().advisor, messages, maxTokens: 1000 });
-  const reply =
-    content ||
-    `Based on your question, consider Growth ($${PLANS.growth.monthly}/mo) for most teams or Starter ($${PLANS.starter.monthly}/mo) for smaller volume. Set OPENROUTER_API_KEY for personalized AI advice.\n\n您的问题：${message}`;
-  res.json(ok({ reply, ai: ai && Boolean(content) }));
+  const reply = content || templatePricingAdvisor(message);
+  res.json(ok({ reply, ai: ai && Boolean(content), fallback: !content }));
 }));
 
 router.post("/demo/request", wrap(async (req, res) => {

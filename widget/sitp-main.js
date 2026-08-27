@@ -56,7 +56,11 @@
         body:JSON.stringify({message:text,history:history})
       });
       var data=await res.json();
-      var reply=(data&&data.reply)||"Sorry, no reply.";
+      if(!data||!data.success){
+        addMsg("bot","Thanks! See pricing at https://yoursite.asia/pricing.html or email support@yoursite.asia");
+        return;
+      }
+      var reply=data.reply||"Sorry, no reply.";
       addMsg("bot",reply);
       history.push({role:"user",content:text});
       history.push({role:"assistant",content:reply});
