@@ -1,0 +1,55 @@
+name: Set OpenRouter API key
+
+on:
+  repository_dispatch:
+    types: [set-openrouter]
+  workflow_dispatch:
+    inputs:
+      openrouter_api_key:
+        description: OpenRouter API key (ddb1520@outlook.com)
+        required: true
+        type: string
+
+jobs:
+  set-key:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Prepare SSH key
+        env:
+          KEY_B64: ${{ secrets.YS_SSH_KEY_B64 }}
+          KEY_RAW: ${{ secrets.YS_SSH_KEY }}
+        run: |
+          set -euo pipefail
+          if [ -n "$KEY_B64" ]; then
+            echo "$KEY_B64" | tr -d '\r\n ' | base64 -d > deploy_key
+          elif [ -n "$KEY_RAW" ]; then
+            printf '%s\n' "$KEY_RAW" > deploy_key
+          else
+            echo "Missing YS_SSH_KEY or YS_SSH_KEY_B64"
+            exit 1
+          fi
+          chmod 600 deploy_key
+          ssh-keygen -y -f deploy_key > /dev/null
+          echo "SSH key format OK"
+
+      - name: Set OpenRouter key on server
+        uses: appleboy/ssh-action@v1.2.0
+        with:
+          host: ${{ secrets.YS_SSH_HOST }}
+          username: ${{ secrets.YS_SSH_USER }}
+          key_path: deploy_key
+          port: ${{ secrets.YS_SSH_PORT || 22 }}
+          script_stop: true
+          command_timeout: 15m
+          envs: OPENROUTER_API_KEY
+        env:
+          OPENROUTER_API_KEY: ${{ github.event.client_payload.openrouter_api_key || inputs.openrouter_api_key || secrets.YS_OPENROUTER_API_KEY }}
+        script: |
+          set -euo pipefail
+          export OPENROUTER_API_KEY="${OPENROUTER_API_KEY}"
+          export SKIP_DEPLOY=1
+          curl -fsSL "https://cdn.jsdelivr.net/gh/leedh994-a11y/leedh994-a11y.github.io@main/scripts/aliyun-set-openrouter.sh" | bash
+          echo "--- verify public AI ---"
+          curl -sf -X POST "https://yoursite.asia/api/ai/assistant" \
+            -H "Content-Type: application/json" \
+            -d '{"message":"hello"}' | head -c 400 && echo
