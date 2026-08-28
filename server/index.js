@@ -37,7 +37,7 @@ app.use((req, res, next) => {
 });
 
 app.get("/api/health", (_req, res) => {
-  res.json({ ok: true });
+  res.json({ ok: true, service: "sitp-gpt", ai: isAiEnabled() });
 });
 
 app.get("/api/paypal/config", (_req, res) => {
@@ -95,6 +95,17 @@ app.get("/api/mail/relay/status", mailRelayStatusHandler);
 app.post("/api/mail/send", mailRelaySendHandler);
 
 app.use("/api", toolsApi);
+
+/** Tool pages: /tools/:slug and /zh/tools/:slug (SEO links omit .html) */
+function sendToolPage(slug, res, next) {
+  const safe = String(slug || "").replace(/\.html$/, "").replace(/[^a-z0-9-]/gi, "");
+  if (!safe) return next();
+  const file = path.join(ROOT, "tools", `${safe}.html`);
+  res.sendFile(file, (err) => (err ? next() : undefined));
+}
+
+app.get("/tools/:slug", (req, res, next) => sendToolPage(req.params.slug, res, next));
+app.get("/zh/tools/:slug", (req, res, next) => sendToolPage(req.params.slug, res, next));
 
 app.use(express.static(ROOT));
 

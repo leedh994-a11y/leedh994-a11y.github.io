@@ -169,7 +169,7 @@ function renderResult(tool, data) {
     case "chat":
       window._lastResult = data.reply || "";
       el.innerHTML = `<div class="alert alert-success"><strong>${isZh ? "AI 回复:" : "AI reply:"}</strong><br><br>${esc(data.reply).replace(/\n/g, "<br>")}</div>`;
-      if (!data.ai) el.innerHTML += `<p class="hint">${isZh ? "提示: 设置 OPENAI_API_KEY 获得更好效果" : "Tip: set OPENAI_API_KEY for better AI results"}</p>`;
+      if (!data.ai) el.innerHTML += `<p class="hint">${isZh ? "提示: 服务器设置 OPENROUTER_API_KEY 可获得完整 AI 功能" : "Tip: set OPENROUTER_API_KEY on the server for full AI"}</p>`;
       break;
     case "faq":
       renderFAQs(el, data);

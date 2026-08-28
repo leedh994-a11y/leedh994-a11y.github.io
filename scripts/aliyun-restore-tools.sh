@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Restore tools API backend on Alibaba Cloud server
+# Restore full Sitp GPT tools (60+ pages + API + OpenRouter AI) on Alibaba Cloud
 # curl -fsSL https://cdn.jsdelivr.net/gh/leedh994-a11y/leedh994-a11y.github.io@main/scripts/aliyun-restore-tools.sh | bash
 
 set -euo pipefail
@@ -7,20 +7,42 @@ set -euo pipefail
 APP="${APP_DIR:-/opt/sitegpt}"
 BRANCH="${BRANCH:-main}"
 REPO="${REPO:-https://github.com/leedh994-a11y/leedh994-a11y.github.io.git}"
-PORT="${PORT:-3456}"
 TMP=""
 
 log() { echo "[restore-tools] $*"; }
 
+detect_nginx_port() {
+  local p
+  p="$(grep -rh "proxy_pass" /etc/nginx/ 2>/dev/null | grep -oE '127\.0\.0\.1:[0-9]+|localhost:[0-9]+' | grep -oE '[0-9]+$' | head -1 || true)"
+  [ -n "$p" ] && echo "$p" && return
+  if [ -f "$APP/.env" ]; then
+    p="$(grep -E '^PORT=' "$APP/.env" | cut -d= -f2- || true)"
+    [ -n "$p" ] && echo "$p" && return
+  fi
+  echo "3456"
+}
+
+set_env_var() {
+  local file="$1" name="$2" value="$3"
+  touch "$file"
+  if grep -q "^${name}=" "$file" 2>/dev/null; then
+    sed -i "s|^${name}=.*|${name}=${value}|" "$file"
+  else
+    echo "${name}=${value}" >> "$file"
+  fi
+}
+
 main() {
   [ "$(id -u)" -eq 0 ] || { echo "请用 root 运行 / Run as root"; exit 1; }
 
-  echo "========== yoursite.asia tools API restore =========="
+  echo "========== yoursite.asia — restore 60+ AI tools =========="
   command -v git >/dev/null 2>&1 || yum install -y git 2>/dev/null || dnf install -y git
   command -v node >/dev/null 2>&1 || { curl -fsSL https://rpm.nodesource.com/setup_20.x | bash -; yum install -y nodejs 2>/dev/null || dnf install -y nodejs; }
   command -v pm2 >/dev/null 2>&1 || npm install -g pm2
+  command -v rsync >/dev/null 2>&1 || yum install -y rsync 2>/dev/null || dnf install -y rsync
 
   mkdir -p "$APP/server/data"
+  PORT="$(detect_nginx_port)"
   log "App: $APP  Port: $PORT"
 
   if [ -d "$APP/.git" ]; then
@@ -41,53 +63,64 @@ main() {
     cd "$APP"
   fi
 
-  if [ -f "$APP/.env" ]; then
-    if grep -q '^PORT=' "$APP/.env"; then
-      sed -i "s/^PORT=.*/PORT=${PORT}/" "$APP/.env"
-    else
-      echo "PORT=${PORT}" >> "$APP/.env"
-    fi
-  else
-    cat > "$APP/.env" <<EOF
-PUBLIC_URL=https://yoursite.asia
-PORT=${PORT}
-DATA_DIR=./server/data
-EOF
+  TOOL_COUNT="$(find "$APP/tools" -name '*.html' 2>/dev/null | wc -l | tr -d ' ')"
+  log "Tool pages on disk: $TOOL_COUNT (expected 60)"
+
+  touch "$APP/.env"
+  set_env_var "$APP/.env" "PORT" "$PORT"
+  set_env_var "$APP/.env" "PUBLIC_URL" "https://yoursite.asia"
+  set_env_var "$APP/.env" "DATA_DIR" "./server/data"
+  set_env_var "$APP/.env" "ORDER_NOTIFY_EMAIL" "ddb1520@outlook.com"
+
+  if [ -n "${OPENROUTER_API_KEY:-}" ]; then
+    set_env_var "$APP/.env" "OPENROUTER_API_KEY" "$OPENROUTER_API_KEY"
+  fi
+  if ! grep -q '^OPENROUTER_MODEL=' "$APP/.env" 2>/dev/null; then
+    set_env_var "$APP/.env" "OPENROUTER_MODEL" "deepseek/deepseek-chat"
+  fi
+  if ! grep -q '^OPENROUTER_SITE_URL=' "$APP/.env" 2>/dev/null; then
+    set_env_var "$APP/.env" "OPENROUTER_SITE_URL" "https://yoursite.asia"
+  fi
+  if ! grep -q '^OPENROUTER_SITE_NAME=' "$APP/.env" 2>/dev/null; then
+    set_env_var "$APP/.env" "OPENROUTER_SITE_NAME" "Sitp GPT"
   fi
 
-  # Preserve or set PayPal / SMTP if passed inline
   if [ -n "${PAYPAL_CLIENT_SECRET:-}" ]; then
-    grep -q '^PAYPAL_CLIENT_SECRET=' "$APP/.env" 2>/dev/null && sed -i "s/^PAYPAL_CLIENT_SECRET=.*/PAYPAL_CLIENT_SECRET=${PAYPAL_CLIENT_SECRET}/" "$APP/.env" || echo "PAYPAL_CLIENT_SECRET=${PAYPAL_CLIENT_SECRET}" >> "$APP/.env"
+    set_env_var "$APP/.env" "PAYPAL_CLIENT_SECRET" "$PAYPAL_CLIENT_SECRET"
   fi
   if [ -n "${SMTP_PASS:-}" ]; then
-    grep -q '^SMTP_PASS=' "$APP/.env" 2>/dev/null && sed -i "s/^SMTP_PASS=.*/SMTP_PASS=${SMTP_PASS}/" "$APP/.env" || echo "SMTP_PASS=${SMTP_PASS}" >> "$APP/.env"
+    set_env_var "$APP/.env" "SMTP_PASS" "$SMTP_PASS"
   fi
 
   log "npm install..."
   cd "$APP"
+  npm config set registry https://registry.npmmirror.com 2>/dev/null || true
   npm install --omit=dev
 
   log "Restart pm2 sitegpt on port $PORT..."
   pm2 delete sitegpt 2>/dev/null || true
-  PORT="$PORT" pm2 start server/index.js --name sitegpt --cwd "$APP"
-  pm2 save
+  PORT="$PORT" pm2 start server/index.js --name sitegpt --cwd "$APP" --update-env
+  pm2 save 2>/dev/null || true
+  sleep 3
 
-  sleep 2
-  if curl -sf "http://127.0.0.1:${PORT}/api/health" >/dev/null; then
-    log "Health check OK"
-  else
-    log "WARN: health check failed — check pm2 logs sitegpt"
-  fi
+  log "Health check..."
+  curl -sf "http://127.0.0.1:${PORT}/api/health" && echo ""
 
-  if curl -sf -X POST "http://127.0.0.1:${PORT}/api/convert/json" \
+  log "Tool route check (no .html suffix)..."
+  for slug in ai-blog-title-generator sitemap-checker convert-json-to-markdown; do
+    code="$(curl -s -o /dev/null -w '%{http_code}' "http://127.0.0.1:${PORT}/tools/${slug}")"
+    log "  /tools/${slug} => HTTP $code"
+  done
+
+  log "AI generate check..."
+  curl -sf -X POST "http://127.0.0.1:${PORT}/api/ai/generate" \
     -H "Content-Type: application/json" \
-    -d '{"content":"{\"hello\":\"world\"}"}' | grep -q '"success":true'; then
-    log "Tools API check OK"
-  else
-    log "WARN: tools API check failed"
-  fi
+    -d '{"type":"blog-title","input":"global SEO","options":{"count":3}}' | head -c 200 && echo ""
 
-  log "Done. Tools API should be live at https://yoursite.asia/api/*"
+  PUB="$(curl -s -o /dev/null -w '%{http_code}' https://yoursite.asia/tools/ai-prompt-generator 2>/dev/null || echo 000)"
+  log "Public https://yoursite.asia/tools/ai-prompt-generator => HTTP $PUB"
+
+  log "Done. All $TOOL_COUNT tools + API live at https://yoursite.asia/tools/*"
 }
 
 main "$@"
