@@ -67,6 +67,14 @@ main() {
   log "Tool pages on disk: $TOOL_COUNT (expected 60)"
 
   touch "$APP/.env"
+
+  # Preserve secrets from existing .env when not passed inline
+  _read_env() { grep -E "^${1}=" "$APP/.env" 2>/dev/null | cut -d= -f2- || true; }
+  [ -z "${OPENROUTER_API_KEY:-}" ] && OPENROUTER_API_KEY="$(_read_env OPENROUTER_API_KEY)"
+  [ -z "${PAYPAL_CLIENT_ID:-}" ] && PAYPAL_CLIENT_ID="$(_read_env PAYPAL_CLIENT_ID)"
+  [ -z "${PAYPAL_CLIENT_SECRET:-}" ] && PAYPAL_CLIENT_SECRET="$(_read_env PAYPAL_CLIENT_SECRET)"
+  [ -z "${SMTP_PASS:-}" ] && SMTP_PASS="$(_read_env SMTP_PASS)"
+
   set_env_var "$APP/.env" "PORT" "$PORT"
   set_env_var "$APP/.env" "PUBLIC_URL" "https://yoursite.asia"
   set_env_var "$APP/.env" "DATA_DIR" "./server/data"
@@ -75,7 +83,9 @@ main() {
   if [ -n "${OPENROUTER_API_KEY:-}" ]; then
     set_env_var "$APP/.env" "OPENROUTER_API_KEY" "$OPENROUTER_API_KEY"
   fi
-  if ! grep -q '^OPENROUTER_MODEL=' "$APP/.env" 2>/dev/null; then
+  if grep -q '^OPENROUTER_MODEL=' "$APP/.env" 2>/dev/null; then
+    :
+  else
     set_env_var "$APP/.env" "OPENROUTER_MODEL" "deepseek/deepseek-chat"
   fi
   if ! grep -q '^OPENROUTER_SITE_URL=' "$APP/.env" 2>/dev/null; then
@@ -85,8 +95,12 @@ main() {
     set_env_var "$APP/.env" "OPENROUTER_SITE_NAME" "Sitp GPT"
   fi
 
+  if [ -n "${PAYPAL_CLIENT_ID:-}" ]; then
+    set_env_var "$APP/.env" "PAYPAL_CLIENT_ID" "$PAYPAL_CLIENT_ID"
+  fi
   if [ -n "${PAYPAL_CLIENT_SECRET:-}" ]; then
     set_env_var "$APP/.env" "PAYPAL_CLIENT_SECRET" "$PAYPAL_CLIENT_SECRET"
+    set_env_var "$APP/.env" "PAYPAL_MODE" "live"
   fi
   if [ -n "${SMTP_PASS:-}" ]; then
     set_env_var "$APP/.env" "SMTP_PASS" "$SMTP_PASS"
@@ -116,6 +130,9 @@ main() {
   curl -sf -X POST "http://127.0.0.1:${PORT}/api/ai/generate" \
     -H "Content-Type: application/json" \
     -d '{"type":"blog-title","input":"global SEO","options":{"count":3}}' | head -c 200 && echo ""
+
+  log "PayPal check..."
+  curl -sf "http://127.0.0.1:${PORT}/api/paypal/status" | head -c 200 && echo "" || log "WARN: paypal status failed"
 
   PUB="$(curl -s -o /dev/null -w '%{http_code}' https://yoursite.asia/tools/ai-prompt-generator 2>/dev/null || echo 000)"
   log "Public https://yoursite.asia/tools/ai-prompt-generator => HTTP $PUB"
