@@ -63,6 +63,16 @@ EOF
     grep -q '^SMTP_PASS=' "$APP/.env" 2>/dev/null && sed -i "s/^SMTP_PASS=.*/SMTP_PASS=${SMTP_PASS}/" "$APP/.env" || echo "SMTP_PASS=${SMTP_PASS}" >> "$APP/.env"
   fi
 
+  if [ -n "${OPENROUTER_API_KEY:-}" ]; then
+    grep -q '^OPENROUTER_API_KEY=' "$APP/.env" 2>/dev/null && sed -i "s|^OPENROUTER_API_KEY=.*|OPENROUTER_API_KEY=${OPENROUTER_API_KEY}|" "$APP/.env" || echo "OPENROUTER_API_KEY=${OPENROUTER_API_KEY}" >> "$APP/.env"
+  fi
+  if ! grep -q '^ORDER_NOTIFY_EMAIL=' "$APP/.env" 2>/dev/null; then
+    echo "ORDER_NOTIFY_EMAIL=ddb1520@outlook.com" >> "$APP/.env"
+  fi
+  if ! grep -q '^OPENROUTER_SITE_URL=' "$APP/.env" 2>/dev/null; then
+    echo "OPENROUTER_SITE_URL=https://yoursite.asia" >> "$APP/.env"
+  fi
+
   log "npm install..."
   cd "$APP"
   npm install --omit=dev
