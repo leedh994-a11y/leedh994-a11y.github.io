@@ -53,7 +53,7 @@ BILLING_ADMIN_SECRET=sitp-notify-admin-2026
 PORT=${port}
 DATA_DIR=./server/data
 OPENROUTER_API_KEY=${openrouter_key}
-OPENROUTER_MODEL=openai/gpt-4o-mini
+OPENROUTER_MODEL=deepseek/deepseek-chat
 OPENROUTER_SITE_URL=https://yoursite.asia
 OPENROUTER_SITE_NAME=Sitp GPT
 EOF

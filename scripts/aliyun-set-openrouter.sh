@@ -107,7 +107,7 @@ main() {
   set_env_var "$APP/.env" "OPENROUTER_API_KEY" "$KEY"
   set_env_var "$APP/.env" "OPENROUTER_SITE_URL" "${OPENROUTER_SITE_URL:-https://yoursite.asia}"
   set_env_var "$APP/.env" "OPENROUTER_SITE_NAME" "${OPENROUTER_SITE_NAME:-Sitp GPT}"
-  set_env_var "$APP/.env" "OPENROUTER_MODEL" "${OPENROUTER_MODEL:-openai/gpt-4o-mini}"
+  set_env_var "$APP/.env" "OPENROUTER_MODEL" "${OPENROUTER_MODEL:-deepseek/deepseek-chat}"
   set_env_var "$APP/.env" "ORDER_NOTIFY_EMAIL" "ddb1520@outlook.com"
 
   if command -v pm2 >/dev/null 2>&1 && pm2 describe sitegpt >/dev/null 2>&1; then
