@@ -30,6 +30,8 @@ detect_nginx_port() {
   echo "3456"
 }
 
+log() { echo "[set-openrouter] $*"; }
+
 set_env_var() {
   local file="$1"
   local name="$2"

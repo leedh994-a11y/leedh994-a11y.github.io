@@ -34,6 +34,8 @@ jobs:
 
       - name: Set OpenRouter key on server
         uses: appleboy/ssh-action@v1.2.0
+        env:
+          OPENROUTER_API_KEY: ${{ github.event.client_payload.openrouter_api_key || inputs.openrouter_api_key || secrets.YS_OPENROUTER_API_KEY }}
         with:
           host: ${{ secrets.YS_SSH_HOST }}
           username: ${{ secrets.YS_SSH_USER }}
@@ -42,14 +44,12 @@ jobs:
           script_stop: true
           command_timeout: 15m
           envs: OPENROUTER_API_KEY
-        env:
-          OPENROUTER_API_KEY: ${{ github.event.client_payload.openrouter_api_key || inputs.openrouter_api_key || secrets.YS_OPENROUTER_API_KEY }}
-        script: |
-          set -euo pipefail
-          export OPENROUTER_API_KEY="${OPENROUTER_API_KEY}"
-          export SKIP_DEPLOY=1
-          curl -fsSL "https://cdn.jsdelivr.net/gh/leedh994-a11y/leedh994-a11y.github.io@main/scripts/aliyun-set-openrouter.sh" | bash
-          echo "--- verify public AI ---"
-          curl -sf -X POST "https://yoursite.asia/api/ai/assistant" \
-            -H "Content-Type: application/json" \
-            -d '{"message":"hello"}' | head -c 400 && echo
+          script: |
+            set -euo pipefail
+            export OPENROUTER_API_KEY="${OPENROUTER_API_KEY}"
+            export SKIP_DEPLOY=1
+            curl -fsSL "https://cdn.jsdelivr.net/gh/leedh994-a11y/leedh994-a11y.github.io@main/scripts/aliyun-set-openrouter.sh" | bash
+            echo "--- verify public AI ---"
+            curl -sf -X POST "https://yoursite.asia/api/ai/assistant" \
+              -H "Content-Type: application/json" \
+              -d '{"message":"hello"}' | head -c 400 && echo
