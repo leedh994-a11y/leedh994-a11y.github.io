@@ -22,12 +22,23 @@ import {
 import { mailRelaySendHandler, mailRelayStatusHandler } from "./mail-relay.js";
 import toolsApi from "./tools-api.js";
 import { isAiEnabled } from "./openrouter.js";
+import { mcpHandler, getMcpPublicInfo } from "./mcp.js";
+import { mountMcpOnExpress } from "./mcp-express.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.join(__dirname, "..");
 const PORT = Number(process.env.PORT) || 3456;
 
 const app = express();
+
+app.get("/api/mcp/info", (_req, res) => {
+  res.json({ success: true, ...getMcpPublicInfo() });
+});
+
+/** MCP (Model Context Protocol) — Streamable HTTP at /mcp and /api/mcp */
+mountMcpOnExpress(app, "/mcp", mcpHandler);
+mountMcpOnExpress(app, "/api/mcp", mcpHandler);
+
 app.use(express.json({ limit: "2mb" }));
 app.use(express.urlencoded({ extended: true, limit: "2mb" }));
 
@@ -37,7 +48,7 @@ app.use((req, res, next) => {
 });
 
 app.get("/api/health", (_req, res) => {
-  res.json({ ok: true, service: "sitp-gpt", ai: isAiEnabled() });
+  res.json({ ok: true, service: "sitp-gpt", ai: isAiEnabled(), mcp: getMcpPublicInfo().endpoint });
 });
 
 app.get("/api/paypal/config", (_req, res) => {
@@ -115,4 +126,5 @@ app.listen(PORT, () => {
   console.log(`PUBLIC_URL: ${process.env.PUBLIC_URL || "https://yoursite.asia"}`);
   console.log(`ORDER_NOTIFY_EMAIL: ${process.env.ORDER_NOTIFY_EMAIL || "ddb1520@outlook.com"}`);
   console.log(`AI (OpenRouter): ${isAiEnabled() ? "enabled" : "disabled — template/mock responses"}`);
+  console.log(`MCP endpoint: ${getMcpPublicInfo().endpoint}`);
 });

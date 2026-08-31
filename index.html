@@ -200,7 +200,22 @@ var _hmt = _hmt || [];
       <div class="integrations-header">
         <div class="eyebrow">Supercharge Your Toolkit</div>
         <h2><span class="blue">Direct integrations</span><br>with your favorite tools</h2>
-        <p>With integrations into Crisp, Intercom, Zendesk &amp; more, Sitp GPT becomes an extended arm of your existing toolkit.</p>
+        <p>With integrations into Crisp, Intercom, Zendesk, MCP clients &amp; more, Sitp GPT becomes an extended arm of your existing toolkit.</p>
+      </div>
+      <div class="container" style="max-width:720px;margin:0 auto 32px;padding:0 24px;">
+        <div class="alert alert-success" style="text-align:left">
+          <strong>MCP Server</strong> — Connect Cursor, Claude Desktop, or any MCP client to Sitp GPT tools via Streamable HTTP.<br>
+          Endpoint: <code id="mcp-endpoint">https://yoursite.asia/mcp</code>
+          <button type="button" class="btn btn-secondary" id="mcp-copy-btn" style="margin-left:8px;padding:6px 12px;font-size:0.85rem">Copy</button>
+          <pre class="raw-content" style="margin-top:12px;font-size:0.8rem;overflow:auto" id="mcp-cursor-config">{
+  "mcpServers": {
+    "sitp-gpt": {
+      "url": "https://yoursite.asia/mcp"
+    }
+  }
+}</pre>
+          <p class="hint" style="margin-top:8px">Docs: <a href="/api/mcp/info" target="_blank" rel="noopener">/api/mcp/info</a></p>
+        </div>
       </div>
       <div class="container" style="display:flex;justify-content:center;padding-bottom:64px;">
         <div class="vis-orbit">
@@ -450,6 +465,31 @@ var _hmt = _hmt || [];
     s.async=1;
     d.getElementsByTagName("head")[0].appendChild(s);
   })();
+  </script>
+  <script>
+    (function () {
+      const btn = document.getElementById("mcp-copy-btn");
+      const pre = document.getElementById("mcp-cursor-config");
+      if (!btn || !pre) return;
+      btn.addEventListener("click", async () => {
+        try {
+          await navigator.clipboard.writeText(pre.textContent.trim());
+          btn.textContent = "Copied!";
+          setTimeout(() => { btn.textContent = "Copy"; }, 2000);
+        } catch {
+          btn.textContent = "Copy failed";
+        }
+      });
+      fetch("/api/mcp/info").then((r) => r.json()).then((d) => {
+        if (d.endpoint) {
+          const el = document.getElementById("mcp-endpoint");
+          if (el) el.textContent = d.endpoint;
+          if (pre) {
+            pre.textContent = JSON.stringify({ mcpServers: { "sitp-gpt": { url: d.endpoint } } }, null, 2);
+          }
+        }
+      }).catch(() => {});
+    })();
   </script>
 </body>
 </html>

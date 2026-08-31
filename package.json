@@ -4,12 +4,17 @@
   "type": "module",
   "scripts": {
     "start": "node server/index.js",
-    "generate-seo": "node scripts/generate-seo-pages.js"
+    "generate-seo": "node scripts/generate-seo-pages.js",
+    "test:mcp": "node scripts/test-mcp-client.mjs"
   },
   "dependencies": {
+    "@modelcontextprotocol/client": "^2.0.0",
+    "@modelcontextprotocol/server": "^2.0.0",
     "dotenv": "^16.4.7",
     "express": "^4.21.2",
+    "mcp-handler": "^2.1.1",
     "multer": "^1.4.5-lts.1",
-    "nodemailer": "^6.9.16"
+    "nodemailer": "^6.9.16",
+    "zod": "^4.5.4"
   }
 }
