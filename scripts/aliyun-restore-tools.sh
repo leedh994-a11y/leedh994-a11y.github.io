@@ -134,8 +134,18 @@ main() {
   log "PayPal check..."
   curl -sf "http://127.0.0.1:${PORT}/api/paypal/status" | head -c 200 && echo "" || log "WARN: paypal status failed"
 
+  log "MCP check..."
+  if curl -sf "http://127.0.0.1:${PORT}/api/mcp/info" | head -c 300; then
+    echo ""
+  else
+    log "WARN: /api/mcp/info not available (old build?)"
+  fi
+
   PUB="$(curl -s -o /dev/null -w '%{http_code}' https://yoursite.asia/tools/ai-prompt-generator 2>/dev/null || echo 000)"
   log "Public https://yoursite.asia/tools/ai-prompt-generator => HTTP $PUB"
+
+  MCP_PUB="$(curl -s -o /dev/null -w '%{http_code}' https://yoursite.asia/api/mcp/info 2>/dev/null || echo 000)"
+  log "Public https://yoursite.asia/api/mcp/info => HTTP $MCP_PUB"
 
   log "Done. All $TOOL_COUNT tools + API live at https://yoursite.asia/tools/*"
 }

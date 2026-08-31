@@ -6,7 +6,10 @@ on:
     branches: [main]
     paths:
       - "scripts/aliyun-*.sh"
-      - "server/emergency.cjs"
+      - "server/**"
+      - "index.html"
+      - "package.json"
+      - "package-lock.json"
       - ".github/workflows/deploy-yoursite.yml"
 
 jobs:
@@ -19,16 +22,30 @@ jobs:
           KEY_RAW: ${{ secrets.YS_SSH_KEY }}
         run: |
           set -euo pipefail
+          write_key() {
+            printf '%s' "$1" | sed 's/\r$//' > deploy_key
+            if grep -q '\\n' deploy_key; then
+              perl -pe 's/\\n/\n/g' deploy_key > deploy_key.fixed && mv deploy_key.fixed deploy_key
+            fi
+            if ! grep -q '^-----BEGIN' deploy_key && [ -n "$KEY_RAW" ]; then
+              printf '%s\n' "$KEY_RAW" | sed 's/\r$//' > deploy_key
+            fi
+            [ -n "$(tail -c1 deploy_key 2>/dev/null || true)" ] && echo >> deploy_key
+            chmod 600 deploy_key
+          }
           if [ -n "$KEY_B64" ]; then
             echo "$KEY_B64" | tr -d '\r\n ' | base64 -d > deploy_key
+            chmod 600 deploy_key
           elif [ -n "$KEY_RAW" ]; then
-            printf '%s\n' "$KEY_RAW" > deploy_key
+            write_key "$KEY_RAW"
           else
             echo "Missing YS_SSH_KEY or YS_SSH_KEY_B64"
             exit 1
           fi
-          chmod 600 deploy_key
-          ssh-keygen -y -f deploy_key > /dev/null
+          if ! ssh-keygen -y -f deploy_key > /dev/null 2>&1; then
+            echo "::error::SSH key invalid (libcrypto). Re-save secret as base64: cat id_rsa | base64 -w0"
+            exit 1
+          fi
           echo "SSH key format OK"
 
       - name: Restore yoursite.asia over SSH
@@ -46,13 +63,10 @@ jobs:
             export PAYPAL_CLIENT_SECRET="${{ secrets.YS_PAYPAL_CLIENT_SECRET }}"
             export SMTP_PASS="${{ secrets.YS_SMTP_PASS }}"
             export OPENROUTER_API_KEY="${{ secrets.YS_OPENROUTER_API_KEY }}"
-            curl -fsSL "https://cdn.jsdelivr.net/gh/leedh994-a11y/leedh994-a11y.github.io@main/scripts/aliyun-full-restore.sh" | bash
-            if [ -n "${{ secrets.YS_OPENROUTER_API_KEY }}" ]; then
-              export OPENROUTER_API_KEY="${{ secrets.YS_OPENROUTER_API_KEY }}"
-              export SKIP_DEPLOY=1
-              curl -fsSL "https://cdn.jsdelivr.net/gh/leedh994-a11y/leedh994-a11y.github.io@main/scripts/aliyun-set-openrouter.sh" | bash
-            fi
+            curl -fsSL "https://cdn.jsdelivr.net/gh/leedh994-a11y/leedh994-a11y.github.io@main/scripts/aliyun-restore-tools.sh" | bash
             echo "--- verify ---"
-            curl -s -o /dev/null -w "local %{http_code}\n" http://127.0.0.1:3000/ || true
-            curl -s -o /dev/null -w "local3456 %{http_code}\n" http://127.0.0.1:3456/ || true
-            curl -s -o /dev/null -w "public %{http_code}\n" https://yoursite.asia/ || true
+            PORT="$(grep -rh 'proxy_pass' /etc/nginx/ 2>/dev/null | grep -oE '[0-9]+$' | head -1 || echo 3456)"
+            curl -s -o /dev/null -w "local %{http_code}\n" "http://127.0.0.1:${PORT}/api/health" || true
+            curl -s "http://127.0.0.1:${PORT}/api/mcp/info" | head -c 200 || true
+            echo ""
+            curl -s -o /dev/null -w "public %{http_code}\n" https://yoursite.asia/api/mcp/info || true
