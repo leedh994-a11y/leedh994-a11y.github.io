@@ -3,7 +3,9 @@ import { z } from "zod";
 import { chatCompletion, getModels, isAiEnabled } from "./openrouter.js";
 import { templateAssistantReply } from "./ai-fallbacks.js";
 
-const SITE = process.env.PUBLIC_URL || "https://yoursite.asia";
+const SITE =
+  process.env.PUBLIC_URL ||
+  (process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : "https://yoursite.asia");
 
 const TOOL_SLUGS = [
   "ai-prompt-generator",

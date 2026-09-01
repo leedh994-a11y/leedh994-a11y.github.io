@@ -5,7 +5,8 @@
   "scripts": {
     "start": "node server/index.js",
     "generate-seo": "node scripts/generate-seo-pages.js",
-    "test:mcp": "node scripts/test-mcp-client.mjs"
+    "test:mcp": "node scripts/test-mcp-client.mjs",
+    "vercel-build": "echo 'Static + serverless Express'"
   },
   "dependencies": {
     "@modelcontextprotocol/client": "^2.0.0",

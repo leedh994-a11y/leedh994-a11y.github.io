@@ -120,11 +120,19 @@ app.get("/zh/tools/:slug", (req, res, next) => sendToolPage(req.params.slug, res
 
 app.use(express.static(ROOT));
 
-app.listen(PORT, () => {
-  console.log(`Sitp GPT server listening on :${PORT}`);
-  console.log(`Static root: ${ROOT}`);
-  console.log(`PUBLIC_URL: ${process.env.PUBLIC_URL || "https://yoursite.asia"}`);
-  console.log(`ORDER_NOTIFY_EMAIL: ${process.env.ORDER_NOTIFY_EMAIL || "ddb1520@outlook.com"}`);
-  console.log(`AI (OpenRouter): ${isAiEnabled() ? "enabled" : "disabled — template/mock responses"}`);
-  console.log(`MCP endpoint: ${getMcpPublicInfo().endpoint}`);
-});
+export default app;
+
+const isVercel = Boolean(process.env.VERCEL);
+const isMainModule =
+  process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.argv[1]);
+
+if (!isVercel && isMainModule) {
+  app.listen(PORT, () => {
+    console.log(`Sitp GPT server listening on :${PORT}`);
+    console.log(`Static root: ${ROOT}`);
+    console.log(`PUBLIC_URL: ${process.env.PUBLIC_URL || "https://yoursite.asia"}`);
+    console.log(`ORDER_NOTIFY_EMAIL: ${process.env.ORDER_NOTIFY_EMAIL || "ddb1520@outlook.com"}`);
+    console.log(`AI (OpenRouter): ${isAiEnabled() ? "enabled" : "disabled — template/mock responses"}`);
+    console.log(`MCP endpoint: ${getMcpPublicInfo().endpoint}`);
+  });
+}

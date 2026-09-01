@@ -1,0 +1,8 @@
+pzhisen
+node_modules
+.git
+.github
+scripts/aliyun-*.sh
+*.mp4
+*.mov
+*.zip
